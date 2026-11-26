@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd400">
+<title>MedSpeak</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{--bg:#0b0b0c;--ink:#fff;--soft:#cfcfcf;--y:#ffd400;--red:#ff5252;--ok:#5dff8f;--panel:#18181a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:19px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit}
+.screen{position:fixed;inset:0;display:none}
+.screen.on{display:block}
+:focus-visible{outline:4px solid var(--y);outline-offset:3px}
+/* start */
+#sStart{background:var(--y);color:#0b0b0c}
+#startBtn{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;color:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;cursor:pointer}
+#startBtn b{font-size:clamp(36px,10vw,64px);line-height:1.05}
+#startBtn span{font-size:21px;max-width:24ch}
+#startBtn svg{width:min(42vw,200px)}
+/* camera */
+#sCam{background:#000}
+#video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#frame{position:absolute;left:8%;right:8%;top:22%;bottom:22%;border:5px solid var(--y);border-radius:24px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);pointer-events:none;transition:border-color .2s}
+#frame.good{border-color:var(--ok)}
+#camMsg{position:absolute;left:0;right:0;bottom:0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));background:rgba(0,0,0,.82);font-size:22px;font-weight:700;text-align:center;color:var(--y)}
+#camTap{position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0}
+/* result */
+#sResult{overflow:auto;background:var(--bg)}
+#resultTap{display:block;width:100%;min-height:100%;border:0;background:transparent;color:inherit;text-align:left;padding:22px 18px 140px;cursor:pointer}
+.name{font-size:clamp(38px,10vw,64px);font-weight:800;line-height:1.05;color:var(--y);overflow-wrap:anywhere}
+.alert{font-size:28px;font-weight:800;color:var(--red);margin:12px 0}
+.note{font-size:25px;margin-top:14px;padding:12px 14px;border-left:6px solid var(--ok);background:#0f2416}
+dl{margin:16px 0 0;display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr);gap:8px 14px;font-size:24px}
+dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+.hint{font-size:17px;color:var(--soft);margin-top:18px}
+#resBar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:#000}
+.btn{min-height:60px;border-radius:14px;border:2px solid var(--y);background:transparent;color:var(--y);font-weight:800;font-size:17px;cursor:pointer;padding:6px}
+.btn.solid{background:var(--y);color:#0b0b0c}.btn.red{border-color:var(--red);color:var(--red)}.btn.green{border-color:var(--ok);color:var(--ok)}
+/* helper */
+#sHelper{overflow:auto;background:var(--bg)}
+.wrap{max-width:760px;margin:0 auto;padding:18px 16px 60px}
+h1{color:var(--y);font-size:30px;margin:4px 0 8px}h2{font-size:23px;margin:26px 0 8px;color:var(--y)}
+label{display:block;font-weight:700;margin:14px 0 6px}
+input[type=text],input[type=tel],input[type=time],input[type=password],select,textarea{width:100%;min-height:52px;background:#000;color:#fff;border:2px solid #777;border-radius:12px;padding:10px 12px;font-size:18px}
+textarea{min-height:86px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.row .btn{flex:1 1 160px}
+.times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.times div{border:2px solid #555;border-radius:12px;padding:8px;background:#000}
+.times label{margin:0 0 6px;display:flex;gap:8px;align-items:center}
+.times input[type=checkbox]{width:24px;height:24px}
+.small{font-size:16px;color:var(--soft)}
+.med{background:var(--panel);border-left:6px solid var(--ok);border-radius:14px;padding:12px;margin:10px 0}
+.med b{color:var(--y);font-size:21px}
+#helperBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:3;min-height:48px;padding:6px 14px;border-radius:12px;border:2px solid #fff;background:rgba(0,0,0,.6);color:#fff;font-weight:700;font-size:16px}
+#remind{position:fixed;inset:0;z-index:30;background:var(--red);color:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+#remind.on{display:flex}#remind b{font-size:clamp(32px,8vw,52px);line-height:1.1}
+#remind button{min-height:76px;font-size:24px;padding:10px 26px;border:0;border-radius:16px;background:#000;color:#fff;font-weight:800}
+#toast{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:40;background:#000;border:2px solid var(--y);color:var(--y);border-radius:12px;padding:12px;font-size:18px;display:none}
+#toast.on{display:block}
+.hide{display:none!important}
+@media(max-width:560px){dl{grid-template-columns:1fr;gap:2px}dt{margin-top:8px}.times{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<section id="sStart" class="screen on">
+  <button id="startBtn" aria-label="Tap anywhere to start MedSpeak">
+    <svg viewBox="0 0 120 100" aria-hidden="true"><rect x="6" y="20" width="108" height="72" rx="14" fill="none" stroke="currentColor" stroke-width="8"/><path d="M38 20l8-12h28l8 12" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><circle cx="60" cy="56" r="20" fill="none" stroke="currentColor" stroke-width="8"/></svg>
+    <b id="startTitle">MedSpeak</b>
+    <span id="startSub">Tap anywhere to start. Then just hold your medicine in front of the phone.</span>
+  </button>
+</section>
+
+<section id="sCam" class="screen" aria-label="Camera">
+  <video id="video" playsinline muted autoplay></video>
+  <div id="frame"></div>
+  <button id="camTap" aria-label="Camera is scanning. Hold your medicine in front of the phone and turn it slowly."></button>
+  <button id="helperBtn">Helper</button>
+  <div id="camMsg" role="status" aria-live="polite">Hold your medicine in front of the phone</div>
+</section>
+
+<section id="sResult" class="screen">
+  <button id="resultTap" aria-describedby="resHint">
+    <div id="rName" class="name"></div>
+    <div id="rAlert" class="alert hide"></div>
+    <div id="rNote" class="note hide"></div>
+    <dl id="rList"></dl>
+    <p id="resHint" class="hint">Tap to hear it again. Say "read again", "scan another", "call helper", or ask a question.</p>
+  </button>
+  <div id="resBar">
+    <button id="bAgain" class="btn solid">Read again</button>
+    <button id="bScan" class="btn">Scan another</button>
+    <button id="bCall" class="btn red">Call helper</button>
+  </div>
+</section>
+
+<section id="sHelper" class="screen">
+  <div class="wrap">
+    <h1>Helper mode</h1>
+    <p class="small">For a relative, pharmacist, doctor or nurse. Save how to take each medicine. When the user scans it, MedSpeak speaks your instructions and the expiry date from the pack. Everything stays on this phone.</p>
+    <div class="row"><button id="hBack" class="btn solid">Back to camera</button></div>
+
+    <h2>Add or edit a medicine</h2>
+    <div class="row"><button id="hScan" class="btn green">Scan the medicine to fill the name</button></div>
+    <p id="hFound" class="small" aria-live="polite"></p>
+    <form id="hForm" autocomplete="off">
+      <label for="fName">Medicine name *</label><input id="fName" type="text" required placeholder="e.g. Amlodipine">
+      <label for="fStrength">Strength</label><input id="fStrength" type="text" placeholder="e.g. 5 mg">
+      <label for="fPurpose">What it is for</label><input id="fPurpose" type="text" placeholder="e.g. blood pressure">
+      <label for="fDose">Dose</label><input id="fDose" type="text" placeholder="e.g. 1 tablet">
+      <span id="tl" style="display:block;font-weight:700;margin:14px 0 6px">When to take it</span>
+      <div class="times" role="group" aria-labelledby="tl">
+        <div><label><input type="checkbox" id="tM"> Morning</label><input id="tMt" type="time" value="08:00" aria-label="Morning time"></div>
+        <div><label><input type="checkbox" id="tA"> Afternoon</label><input id="tAt" type="time" value="14:00" aria-label="Afternoon time"></div>
+        <div><label><input type="checkbox" id="tN"> Night</label><input id="tNt" type="time" value="20:00" aria-label="Night time"></div>
+      </div>
+      <label for="fFood">Food</label><select id="fFood"><option value="">Not stated</option><option value="after">After food</option><option value="before">Before food</option><option value="any">With or without food</option></select>
+      <label for="fDur">For how long</label><input id="fDur" type="text" placeholder="e.g. 7 days">
+      <label for="fExtra">Other instructions</label><textarea id="fExtra" placeholder="e.g. Do not take with alcohol."></textarea>
+      <label for="fBy">Your name</label><input id="fBy" type="text" placeholder="e.g. Bisi">
+      <label for="fRole">You are the</label><select id="fRole"><option value="relative">Relative</option><option value="pharmacist">Pharmacist</option><option value="doctor">Doctor</option><option value="nurse">Nurse</option><option value="carer">Carer or friend</option></select>
+      <label for="fPhone">Your phone number (for "Call helper")</label><input id="fPhone" type="tel" placeholder="e.g. 08030000000">
+      <div class="row"><button type="submit" class="btn solid">Save instructions</button><button type="button" id="hClear" class="btn">Clear</button></div>
+    </form>
+
+    <h2>Saved medicines</h2>
+    <div class="row"><button id="readAll" class="btn solid">Read today's schedule</button></div>
+    <div id="medList"></div>
+
+    <h2>Settings</h2>
+    <label for="sLang">Language</label>
+    <select id="sLang"><option value="en">English</option><option value="pcm">Pidgin</option><option value="yo">Yoruba</option></select>
+    <label for="sRate">Speaking speed</label>
+    <select id="sRate"><option value="0.8">Slow</option><option value="0.9" selected>Normal</option><option value="1.05">Fast</option></select>
+    <label for="sVoice">Voice</label><select id="sVoice"></select>
+    <div class="row"><button type="button" id="testVoice" class="btn">Test voice</button></div>
+    <label for="sProv">AI service</label>
+    <select id="sProv"><option value="claude">Claude (Anthropic)</option><option value="gemini">Gemini (Google)</option></select>
+    <label for="sKey">API key</label><input id="sKey" type="password" placeholder="Paste your API key" autocomplete="off">
+    <label for="sModel">Model (leave as is unless told)</label><input id="sModel" type="text">
+    <div class="row"><button id="saveSet" class="btn solid">Save settings</button></div>
+    <p class="small">The key is stored only on this phone. MedSpeak reads only what is printed on the pack or saved by a helper. It never diagnoses or suggests a dose. Always check with a pharmacist when unsure.</p>
+  </div>
+</section>
+
+<div id="remind" role="alertdialog" aria-labelledby="remTxt"><b id="remTxt"></b><button id="remDone">I have taken it</button><button id="remLater">Remind me in 10 minutes</button></div>
+<div id="toast" role="status" aria-live="assertive"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+/* ---------- texts ---------- */
+const L = {
+ en:{start:"MedSpeak is ready. Hold your medicine in front of the phone and turn it slowly.",hold:"Hold your medicine in front of the phone",closer:"Move the medicine a little closer.",light:"I need more light. Move to a brighter place.",still:"Hold still.",reading:"Got it. Reading.",turn:"Now turn the pack slowly to show the expiry date.",fail:"I could not read it. Turn the pack slowly.",nokey:"MedSpeak is not set up yet. A helper must add the AI key in Helper mode.",net:"I could not reach the internet. Please check your data and try again.",expired:"Warning! This medicine has expired. Do not take it. Ask a pharmacist.",soon:"Note: this medicine expires this month.",noExp:"I could not find the expiry date.",unsure:"I am not fully sure. Please check with a pharmacist or someone you trust.",again:"Say read again, scan another, or call helper.",scanning:"Scanning. Hold your medicine in front of the phone.",nohelper:"No helper number is saved for this medicine.",calling:"Calling",forW:"For",take:"Take",at:"at",lasting:"For",after:"after food",before:"before food",any:"with or without food",savedBy:"Instructions from",time:"Time to take your medicine:",none:"No medicines saved yet.",today:"Today:",saved:"Instructions saved.",rel:{relative:"your relative",pharmacist:"your pharmacist",doctor:"your doctor",nurse:"your nurse",carer:"your carer"}},
+ pcm:{start:"MedSpeak don ready. Hold your medicine for front of the phone, turn am slowly.",hold:"Hold your medicine for front of the phone",closer:"Bring the medicine come near small.",light:"Light no reach. Go where light dey.",still:"Hold am steady.",reading:"I don see am. I dey read.",turn:"Now turn the pack slowly make I see the expiry date.",fail:"I no fit read am. Turn the pack slowly.",nokey:"MedSpeak never set up. Helper go put the AI key for Helper mode.",net:"Network no dey. Check your data, try again.",expired:"Warning! Dis medicine don expire. No take am. Ask pharmacist.",soon:"Note: dis medicine go expire dis month.",noExp:"I no see the expiry date.",unsure:"I no too sure. Abeg check with pharmacist or person wey you trust.",again:"Talk say read again, scan another, or call helper.",scanning:"I dey scan. Hold your medicine for front of the phone.",nohelper:"No helper number for dis medicine.",calling:"I dey call",forW:"Na for",take:"Take",at:"for",lasting:"Do am for",after:"after you chop",before:"before you chop",any:"anytime, chop or no chop",savedBy:"Na",time:"Time don reach to take your medicine:",none:"No medicine dey saved yet.",today:"Today:",saved:"Instructions don save.",rel:{relative:"your family person",pharmacist:"your pharmacist",doctor:"your doctor",nurse:"your nurse",carer:"person wey dey care for you"}},
+ yo:{start:"MedSpeak ti ṣetán. Gbé oògùn rẹ síwájú fóònù, kí o sì yí i díẹ̀díẹ̀.",hold:"Gbé oògùn rẹ síwájú fóònù",closer:"Mú oògùn náà súnmọ́ díẹ̀.",light:"Ìmọ́lẹ̀ kò tó. Lọ sí ibi tí ìmọ́lẹ̀ wà.",still:"Dì í mú dáadáa.",reading:"Mo ti rí i. Mo ń kà á.",turn:"Ní báyìí, yí páálí náà díẹ̀díẹ̀ kí n rí ọjọ́ ìparí.",fail:"N kò lè kà á. Yí páálí náà díẹ̀díẹ̀.",nokey:"A kò tíì ṣètò MedSpeak. Olùrànlọ́wọ́ gbọ́dọ̀ fi kọ́kọ́rọ́ AI sí i.",net:"Kò sí íńtánẹ́ẹ̀tì. Ṣàyẹ̀wò dátà rẹ, kí o tún gbìyànjú.",expired:"Ìkìlọ̀! Oògùn yìí ti kọjá ọjọ́ ìparí rẹ̀. Má ṣe lò ó. Bá oníṣègùn oògùn sọ̀rọ̀.",soon:"Àkíyèsí: oògùn yìí máa parí ní oṣù yìí.",noExp:"N kò rí ọjọ́ ìparí.",unsure:"Kò dá mi lójú dáadáa. Jọ̀wọ́ bá oníṣègùn oògùn tàbí ẹni tí o gbẹ́kẹ̀lé ṣàyẹ̀wò.",again:"Sọ pé ka á lẹ́ẹ̀kan sí i, ṣàyẹ̀wò òmíràn, tàbí pe olùrànlọ́wọ́.",scanning:"Mo ń ṣàyẹ̀wò. Gbé oògùn rẹ síwájú fóònù.",nohelper:"Kò sí nọ́mbà olùrànlọ́wọ́ fún oògùn yìí.",calling:"Mo ń pe",forW:"Fún",take:"Lo",at:"ní agogo",lasting:"Fún",after:"lẹ́yìn oúnjẹ",before:"ṣáájú oúnjẹ",any:"pẹ̀lú tàbí láìsí oúnjẹ",savedBy:"Ìlànà láti ọ̀dọ̀",time:"Àkókò láti lo oògùn rẹ:",none:"Kò sí oògùn tí a fi pamọ́ síbẹ̀.",today:"Lónìí:",saved:"A ti fi ìlànà náà pamọ́.",rel:{relative:"ẹbí rẹ",pharmacist:"oníṣègùn oògùn rẹ",doctor:"dókítà rẹ",nurse:"nọ́ọ̀sì rẹ",carer:"olùtọ́jú rẹ"}}
+};
+const LANGNAME = {en:"English",pcm:"Nigerian Pidgin",yo:"Yoruba"};
+const DEFAULT_MODEL = {claude:"claude-haiku-5-5", gemini:"gemini-2.5-flash"};
+
+/* ---------- storage ---------- */
+const ls = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
+};
+let S = Object.assign({lang:"en", rate:0.9, voice:"", prov:"claude", key:"", model:""}, ls.get("ms-settings", {}));
+const t = k => (L[S.lang] || L.en)[k];
+const meds = () => ls.get("ms-meds", {});
+
+/* ---------- sound cues (earcons) ---------- */
+let AC = null;
+function tone(seq){
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    let at = AC.currentTime + 0.02;
+    for (const [f, d, type] of seq){
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = type || "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.5, at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, at + d);
+      o.connect(g).connect(AC.destination); o.start(at); o.stop(at + d + 0.02); at += d * 0.85;
+    }
+  } catch(e){}
+}
+const SND = {
+  pop:   () => tone([[660,.09],[990,.12]]),
+  shot:  () => tone([[1200,.07,"square"]]),
+  done:  () => tone([[523,.14],[659,.14],[784,.24]]),
+  warn:  () => tone([[300,.25,"sawtooth"],[220,.35,"sawtooth"]]),
+  listen:() => tone([[880,.06]])
+};
+function buzz(p){ try { navigator.vibrate && navigator.vibrate(p); } catch(e){} }
+function toast(m, ms){ const el = $("toast"); el.textContent = m; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), ms || 3500); }
+
+/* ---------- speech out ---------- */
+let voices = [], speaking = false, lastSpoken = "";
+function loadVoices(){
+  try { voices = speechSynthesis.getVoices() || []; } catch(e){ voices = []; }
+  const sel = $("sVoice"); sel.textContent = "";
+  const auto = document.createElement("option"); auto.value = ""; auto.textContent = "Best available (automatic)"; sel.append(auto);
+  for (const v of voices.filter(v => /^(en|yo)/i.test(v.lang))) { const o = document.createElement("option"); o.value = v.name; o.textContent = `${v.name} (${v.lang})`; sel.append(o); }
+  sel.value = S.voice || "";
+}
+try { speechSynthesis.onvoiceschanged = loadVoices; } catch(e){}
+function pickVoice(){
+  if (S.voice) { const v = voices.find(v => v.name === S.voice); if (v) return v; }
+  const want = S.lang === "yo" ? ["yo-NG","yo"] : ["en-NG","en-GB","en-US","en"];
+  for (const w of want){
+    const c = voices.filter(v => v.lang && v.lang.toLowerCase().replace("_","-").startsWith(w.toLowerCase()));
+    const g = c.find(v => /google|natural|neural|enhanced/i.test(v.name)) || c[0];
+    if (g) return g;
+  }
+  return null;
+}
+function speak(text){
+  return new Promise(res => {
+    if (!text) return res();
+    lastSpoken = text;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = S.lang === "yo" ? "yo-NG" : "en-NG";
+      u.rate = +S.rate || 0.9; u.pitch = 1; u.volume = 1;
+      speaking = true; stopListening();
+      u.onend = u.onerror = () => { speaking = false; res(); };
+      speechSynthesis.speak(u);
+      setTimeout(() => { if (speaking && !speechSynthesis.speaking) { speaking = false; res(); } }, 1500);
+    } catch(e){ speaking = false; res(); }
+  });
+}
+
+/* ---------- speech in (voice commands) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, wantListen = false;
+function startListening(){
+  if (!SR || speaking) return;
+  wantListen = true;
+  try {
+    if (!rec) {
+      rec = new SR(); rec.lang = "en-NG"; rec.interimResults = false; rec.maxAlternatives = 3; rec.continuous = false;
+      rec.onresult = e => { const alts = [...e.results[0]].map(a => a.transcript); handleCommand(alts); };
+      rec.onend = () => { if (wantListen && !speaking && screen === "result") setTimeout(() => { try { rec.start(); } catch(x){} }, 300); };
+      rec.onerror = () => {};
+    }
+    rec.start();
+  } catch(e){}
+}
+function stopListening(){ wantListen = false; try { rec && rec.abort(); } catch(e){} }
+function handleCommand(alts){
+  const s = alts.join(" | ").toLowerCase();
+  if (/again|repeat|read|tun ka|lẹ́ẹ̀kan|leekan/.test(s)) return readResult();
+  if (/scan|another|next|new|camera|back|other one|òmíràn|omiran/.test(s)) return goScan();
+  if (/call|help|phone|pe olùrànlọ́wọ́|pe oluranlowo/.test(s)) return callHelper();
+  if (/stop|quiet|silence|shut/.test(s)) { try { speechSynthesis.cancel(); } catch(e){} return; }
+  const q = alts[0] || ""; if (q.split(/\s+/).length >= 2) askQuestion(q);
+}
+
+/* ---------- screens ---------- */
+let screen = "start";
+function show(id){ screen = id; for (const [k, el] of [["start","sStart"],["cam","sCam"],["result","sResult"],["helper","sHelper"]]) $(el).classList.toggle("on", k === id); }
+
+/* ---------- camera + auto-capture ---------- */
+let stream = null, loopT = null, busy = false;
+const an = document.createElement("canvas"); an.width = 160; an.height = 120;
+const actx = an.getContext("2d", { willReadFrequently: true });
+let prev = null, stable = 0, maxSharp = 0, lastHint = 0, lastHintKey = "", noTextSince = 0, lastShot = 0;
+async function openCamera(){
+  if (stream) return true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    $("video").srcObject = stream; await $("video").play().catch(() => {});
+    try { const tr = stream.getVideoTracks()[0], caps = tr.getCapabilities ? tr.getCapabilities() : {}; if (caps.focusMode && caps.focusMode.includes("continuous")) await tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch(e){}
+    return true;
+  } catch(e){ toast("Camera blocked. Allow camera access for this site, then reload."); speak("Please allow the camera."); return false; }
+}
+function frameStats(){
+  const v = $("video"); if (!v.videoWidth) return null;
+  actx.drawImage(v, 0, 0, an.width, an.height);
+  const d = actx.getImageData(0, 0, an.width, an.height).data, w = an.width, h = an.height, g = new Float32Array(w*h);
+  let mean = 0; for (let i = 0; i < w*h; i++){ g[i] = .299*d[i*4] + .587*d[i*4+1] + .114*d[i*4+2]; mean += g[i]; } mean /= w*h;
+  let s2 = 0, n = 0, edges = 0;
+  for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++){ const i = y*w+x, l = 4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w]; s2 += l*l; n++; if (Math.abs(l) > 30) edges++; }
+  let diff = 0; if (prev) { for (let i = 0; i < w*h; i += 4) diff += Math.abs(g[i] - prev[i]); diff /= (w*h/4); } else diff = 99;
+  prev = g;
+  return { sharp: s2/n, bright: mean, diff, edgeFrac: edges/n };
+}
+function hint(key){
+  const now = Date.now(); if (now - lastHint < 6000 && key === lastHintKey) return; if (now - lastHint < 3500) return;
+  lastHint = now; lastHintKey = key; $("camMsg").textContent = t(key); speak(t(key));
+}
+function scanLoop(){
+  clearInterval(loopT);
+  prev = null; stable = 0; maxSharp = 0; noTextSince = Date.now(); lastShot = Date.now();
+  loopT = setInterval(() => {
+    if (busy || screen !== "cam" || speaking) return;
+    const st = frameStats(); if (!st) return;
+    maxSharp = Math.max(maxSharp * 0.995, st.sharp);
+    const good = st.bright > 45 && st.bright < 235 && st.diff < 6 && st.edgeFrac > 0.04 && st.sharp > Math.max(120, maxSharp * 0.55);
+    $("frame").classList.toggle("good", good);
+    if (st.bright <= 45) { hint("light"); stable = 0; return; }
+    if (st.edgeFrac <= 0.04) { if (Date.now() - noTextSince > 7000) { hint("closer"); noTextSince = Date.now(); } stable = 0; return; }
+    if (Date.now() - lastShot > 8000 && st.diff < 12) { capture(); return; }
+    if (st.diff >= 6) { stable = 0; return; }
+    stable = good ? stable + 1 : 0;
+    if (stable >= 3) { stable = 0; capture(); }
+  }, 250);
+}
+function grab(){
+  const v = $("video"), k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+  c.width = Math.round(v.videoWidth*k); c.height = Math.round(v.videoHeight*k); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+
+/* ---------- AI ---------- */
+function prompt(){
+  return `You read medicine packaging for a blind or low-vision person in Nigeria. The image(s) show ONE medicine pack (box, blister, sachet, carton or bottle), possibly from different sides.
+Rules: report ONLY text you can actually see printed. Never guess, never infer a dose, never give medical advice. If a field is not clearly visible use null. If letters are uncertain, lower confidence.
+Return ONLY a JSON object, no other text, with exactly these keys:
+{"readable": boolean (false if no medicine text is legible),
+ "confidence": "high"|"medium"|"low",
+ "name": drug name as printed or null,
+ "generic": active ingredient if printed and different from name, or null,
+ "strength": e.g. "500 mg" or null,
+ "form": e.g. "tablets" or null,
+ "expiry": EXP/expiry date as "YYYY-MM" (NOT the manufacturing date) or null,
+ "expiry_printed": expiry text exactly as printed or null,
+ "directions": usage directions as printed, shortened, or null,
+ "nafdac": NAFDAC number as printed or null,
+ "spoken": in ${LANGNAME[S.lang]}, 1-3 short clear sentences: name and strength, then printed directions if visible ("the pack says ..."), otherwise say directions were not found. Do NOT mention expiry,
+ "expiry_spoken": in ${LANGNAME[S.lang]}, one short sentence giving expiry month and year, or null}`;
+}
+function parseJSON(txt){ const m = /\{[\s\S]*\}/.exec(txt || ""); if (!m) throw { code: "bad" }; return JSON.parse(m[0]); }
+async function callAI(images, text){
+  if (!S.key) throw { code: "nokey" };
+  const model = S.model || DEFAULT_MODEL[S.prov];
+  let r;
+  try {
+    if (S.prov === "claude") {
+      const content = images.map(b => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b } }));
+      content.push({ type: "text", text });
+      r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": S.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify({ model, max_tokens: 700, temperature: 0, messages: [{ role: "user", content }] }) });
+      if (!r.ok) throw { code: "api", status: r.status, body: await r.text() };
+      const j = await r.json(); return (j.content || []).map(c => c.text || "").join("");
+    } else {
+      const parts = images.map(b => ({ inline_data: { mime_type: "image/jpeg", data: b } })); parts.push({ text });
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(S.key)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0 } }) });
+      if (!r.ok) throw { code: "api", status: r.status, body: await r.text() };
+      const j = await r.json(); return (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || "").join("");
+    }
+  } catch(e){ if (e && e.code) throw e; throw { code: "net" }; }
+}
+function aiError(e){
+  if (e.code === "nokey") return t("nokey");
+  if (e.code === "net") return t("net");
+  if (e.code === "api") { toast(`AI error ${e.status}: ${String(e.body).slice(0, 160)}`, 8000); return e.status === 401 || e.status === 403 || e.status === 400 ? t("nokey") : t("fail"); }
+  return t("fail");
+}
+
+/* ---------- scan flow ---------- */
+let current = null, shots = [], attempts = 0, scanMode = "user";
+function merge(a, b){
+  if (!a) return b; const o = { ...a };
+  for (const f of ["name","generic","strength","form","expiry","expiry_printed","directions","nafdac","expiry_spoken"]) if (b[f] && !o[f]) o[f] = b[f];
+  if (b.spoken && (!a.spoken || !a.directions)) o.spoken = b.spoken;
+  const rk = { low: 0, medium: 1, high: 2 }; o.confidence = (rk[b.confidence] ?? 0) > (rk[a.confidence] ?? 0) ? b.confidence : a.confidence;
+  o.readable = a.readable || b.readable; return o;
+}
+async function capture(){
+  busy = true; lastShot = Date.now(); SND.shot(); buzz(60);
+  const img = grab(); shots.push(img); if (shots.length > 3) shots.shift(); attempts++;
+  $("camMsg").textContent = t("reading");
+  await speak(t("reading"));
+  try {
+    const r = parseJSON(await callAI([img], prompt()));
+    if (scanMode === "helper") { busy = false; stopCamera(); fillHelper(r); return; }
+    if (r.readable) current = merge(current, r);
+    if (current && current.name && current.expiry) return finish();
+    if (attempts >= 4 && current && current.name) return finish();
+    if (attempts >= 6) { if (current) return finish(); attempts = 0; }
+    await speak(current && current.name ? t("turn") : t("fail"));
+    $("camMsg").textContent = current && current.name ? t("turn") : t("hold");
+  } catch(e){
+    await speak(aiError(e));
+    if (e.code === "nokey") { busy = false; return openHelper(); }
+  }
+  busy = false; prev = null; stable = 0; lastShot = Date.now();
+}
+function finish(){ busy = false; stopCamera(); showResult(); }
+async function goScan(){
+  stopListening(); try { speechSynthesis.cancel(); } catch(e){}
+  current = null; shots = []; attempts = 0; scanMode = "user";
+  show("cam"); $("camMsg").textContent = t("hold");
+  if (!(await openCamera())) return;
+  SND.pop(); buzz(40); await speak(t("scanning")); scanLoop();
+}
+function stopCamera(){ clearInterval(loopT); }
+
+/* ---------- result ---------- */
+const norm = s => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const keyOf = (n, s) => norm(n) + "|" + norm(s);
+function findMed(r){
+  const all = meds(), k = keyOf(r.name, r.strength); if (all[k]) return { k, m: all[k] };
+  const names = [norm(r.name), norm(r.generic)].filter(Boolean); if (!names.length) return null;
+  const hit = Object.keys(all).find(x => names.includes(x.split("|")[0]) || (all[x].generic && names.includes(norm(all[x].generic))));
+  return hit ? { k: hit, m: all[hit] } : null;
+}
+function timesOf(m){ return (m.times || []).map(x => x.time).join(", "); }
+function instr(m){
+  const p = [];
+  if (m.purpose) p.push(`${t("forW")} ${m.purpose}.`);
+  const tm = timesOf(m), food = m.food ? t(m.food) : "";
+  if (m.dose || tm) p.push(`${t("take")} ${m.dose || ""}${tm ? " " + t("at") + " " + tm : ""}${food ? ", " + food : ""}.`.replace(/\s+/g, " "));
+  if (m.duration) p.push(`${t("lasting")} ${m.duration}.`);
+  if (m.extra) p.push(m.extra);
+  if (m.by) p.push(`${t("savedBy")} ${m.by}, ${t("rel")[m.role] || ""}.`);
+  return p.join(" ");
+}
+function expiryState(e){ const m = /^(\d{4})-(\d{2})/.exec(e || ""); if (!m) return "unknown"; const n = new Date(), c = n.getFullYear()*12 + n.getMonth(), x = (+m[1])*12 + (+m[2]-1); return x < c ? "expired" : x === c ? "soon" : "ok"; }
+function resultSpeech(){
+  const r = current, f = findMed(r), ex = expiryState(r.expiry), p = [];
+  if (ex === "expired") p.push(t("expired"));
+  if (f) p.push([f.m.name, f.m.strength].filter(Boolean).join(" ") + ". " + instr(f.m)); else if (r.spoken) p.push(r.spoken);
+  if (r.expiry_spoken) p.push(r.expiry_spoken); else if (!r.expiry) p.push(t("noExp"));
+  if (ex === "soon") p.push(t("soon"));
+  if (r.confidence !== "high") p.push(t("unsure"));
+  return p.join(" ");
+}
+function showResult(){
+  const r = current, f = findMed(r), m = f && f.m, ex = expiryState(r.expiry);
+  $("rName").textContent = [r.name || (m && m.name), r.strength || (m && m.strength)].filter(Boolean).join(" ") || "Medicine not identified";
+  const al = $("rAlert"); if (ex === "expired" || ex === "soon") { al.textContent = t(ex); al.classList.remove("hide"); } else al.classList.add("hide");
+  const nb = $("rNote"); if (m) { nb.textContent = instr(m); nb.classList.remove("hide"); } else nb.classList.add("hide");
+  const dl = $("rList"); dl.textContent = "";
+  for (const [k, v] of [["Ingredient", r.generic], ["Form", r.form], ["Expires", r.expiry_printed || r.expiry], ["Pack says", r.directions], ["NAFDAC", r.nafdac]]) if (v) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
+  $("bCall").classList.toggle("hide", !(m && m.phone));
+  show("result");
+  if (ex === "expired") { SND.warn(); buzz([400,150,400,150,400]); } else { SND.done(); buzz([200]); }
+  setTimeout(readResult, 700);
+}
+async function readResult(){ stopListening(); await speak(resultSpeech()); await speak(t("again")); SND.listen(); startListening(); }
+function callHelper(){
+  const f = current && findMed(current);
+  if (!f || !f.m.phone) { speak(t("nohelper")).then(startListening); return; }
+  const num = f.m.phone.replace(/[^0-9+]/g, "");
+  speak(`${t("calling")} ${f.m.by || ""}`).then(() => { location.href = "tel:" + num; });
+}
+async function askQuestion(q){
+  stopListening();
+  const f = findMed(current);
+  const facts = JSON.stringify({ pack: { name: current.name, generic: current.generic, strength: current.strength, form: current.form, expiry: current.expiry_printed || current.expiry, directions: current.directions }, saved_instructions: f ? f.m : null, today: new Date().toISOString().slice(0, 10) });
+  try {
+    const a = await callAI([], `A blind person in Nigeria asks about a medicine they just scanned. Answer in ${LANGNAME[S.lang]} in 1-2 short spoken sentences using ONLY these facts. If the facts do not answer it, say you don't know and suggest asking a pharmacist. Never give a dose or advice not in the saved instructions or printed directions. Never diagnose.\nFacts: ${facts}\nQuestion: ${q}\nAnswer with plain text only.`);
+    await speak(a.trim());
+  } catch(e){ await speak(aiError(e)); }
+  SND.listen(); startListening();
+}
+
+/* ---------- helper mode ---------- */
+function openHelper(){ stopCamera(); stopListening(); loadSettingsUI(); renderMeds(); show("helper"); $("hFound").textContent = S.key ? "" : "First, add the AI key in Settings at the bottom of this page."; }
+function fillHelper(r){
+  show("helper");
+  if (r.name) $("fName").value = r.name; if (r.strength) $("fStrength").value = r.strength;
+  $("fName").dataset.generic = r.generic || "";
+  $("hFound").textContent = r.name ? `Found: ${[r.name, r.strength].filter(Boolean).join(" ")}${r.expiry_printed ? ", expires " + r.expiry_printed : ""}. Check the name, then add the instructions.` : "Could not read the name. Type it in.";
+  const f = r.name && findMed(r); if (f) loadForm(f.m);
+  SND.done(); $("fName").focus();
+}
+function loadForm(m){
+  $("fName").value = m.name || ""; $("fStrength").value = m.strength || ""; $("fPurpose").value = m.purpose || ""; $("fDose").value = m.dose || "";
+  for (const [c, tt, slot] of [["tM","tMt","morning"],["tA","tAt","afternoon"],["tN","tNt","night"]]) { const x = (m.times || []).find(z => z.slot === slot); $(c).checked = !!x; if (x) $(tt).value = x.time; }
+  $("fFood").value = m.food || ""; $("fDur").value = m.duration || ""; $("fExtra").value = m.extra || ""; $("fBy").value = m.by || ""; $("fRole").value = m.role || "relative"; $("fPhone").value = m.phone || "";
+  $("fName").dataset.generic = m.generic || "";
+}
+$("hForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("fName").value.trim(); if (!name) return;
+  const times = [["tM","tMt","morning"],["tA","tAt","afternoon"],["tN","tNt","night"]].filter(([c]) => $(c).checked).map(([, tt, slot]) => ({ slot, time: $(tt).value }));
+  const m = { name, strength: $("fStrength").value.trim(), generic: $("fName").dataset.generic || "", purpose: $("fPurpose").value.trim(), dose: $("fDose").value.trim(), times, food: $("fFood").value, duration: $("fDur").value.trim(), extra: $("fExtra").value.trim(), by: $("fBy").value.trim(), role: $("fRole").value, phone: $("fPhone").value.trim(), saved: Date.now() };
+  const all = meds(), old = findMed(m); if (old) delete all[old.k]; all[keyOf(m.name, m.strength)] = m;
+  if (ls.set("ms-meds", all)) { toast(t("saved")); speak(t("saved") + " " + name + ". " + instr(m)); renderMeds(); } else toast("Could not save on this phone.");
+});
+$("hClear").addEventListener("click", () => { $("hForm").reset(); $("hFound").textContent = ""; $("fName").dataset.generic = ""; });
+$("hScan").addEventListener("click", async () => { scanMode = "helper"; current = null; attempts = 0; show("cam"); $("camMsg").textContent = "Hold the medicine in the frame"; if (await openCamera()) { SND.pop(); scanLoop(); } });
+$("hBack").addEventListener("click", goScan);
+function alarmLink(m, x){
+  const [h, mi] = x.time.split(":").map(Number);
+  const msg = encodeURIComponent(`MedSpeak: ${m.name} ${m.dose || ""}`.trim());
+  return `intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${h};i.android.intent.extra.alarm.MINUTES=${mi};S.android.intent.extra.alarm.MESSAGE=${msg};end`;
+}
+function renderMeds(){
+  const all = meds(), list = $("medList"); list.textContent = "";
+  const keys = Object.keys(all);
+  if (!keys.length) { const p = document.createElement("p"); p.className = "small"; p.textContent = t("none"); list.append(p); return; }
+  for (const k of keys){
+    const m = all[k], d = document.createElement("div"); d.className = "med";
+    const b = document.createElement("b"); b.textContent = [m.name, m.strength].filter(Boolean).join(" ");
+    const s = document.createElement("div"); s.className = "small"; s.textContent = [m.purpose, m.dose, timesOf(m)].filter(Boolean).join(" · ");
+    const row = document.createElement("div"); row.className = "row";
+    const mk = (txt, cls, fn) => { const x = document.createElement("button"); x.type = "button"; x.className = "btn " + cls; x.textContent = txt; x.onclick = fn; return x; };
+    row.append(mk("Read", "solid", () => speak(b.textContent + ". " + instr(m))), mk("Edit", "", () => { loadForm(m); window.scrollTo({ top: 0, behavior: "smooth" }); }), mk("Delete", "red", () => { const a = meds(); delete a[k]; ls.set("ms-meds", a); renderMeds(); }));
+    for (const x of (m.times || [])) { const a = document.createElement("a"); a.className = "btn green"; a.style.cssText = "display:flex;align-items:center;justify-content:center;text-decoration:none;flex:1 1 160px"; a.href = alarmLink(m, x); a.textContent = `Set phone alarm ${x.time}`; row.append(a); }
+    d.append(b, s, row); list.append(d);
+  }
+}
+function schedule(){ const out = []; for (const m of Object.values(meds())) for (const x of (m.times || [])) out.push({ time: x.time, m }); return out.sort((a, b) => a.time.localeCompare(b.time)); }
+$("readAll").addEventListener("click", () => { const s = schedule(); speak(s.length ? t("today") + " " + s.map(x => `${x.time}, ${x.m.name}${x.m.dose ? ", " + x.m.dose : ""}`).join(". ") + "." : t("none")); });
+
+/* ---------- in-app reminders (while open) ---------- */
+let remItem = null; const done = {}, snooze = {};
+setInterval(() => {
+  if ($("remind").classList.contains("on")) return;
+  const n = new Date(), hm = n.toTimeString().slice(0, 5), day = n.toDateString();
+  for (const x of schedule()){
+    const id = day + x.time + x.m.name; if (done[id]) continue;
+    if (x.time === hm || (snooze[id] && Date.now() >= snooze[id])) {
+      remItem = id; const msg = `${t("time")} ${x.m.name}${x.m.dose ? ", " + x.m.dose : ""}.${x.m.food ? " " + t(x.m.food) + "." : ""}`;
+      $("remTxt").textContent = msg; $("remind").classList.add("on"); SND.warn(); buzz([500,200,500,200,500]); speak(msg); $("remDone").focus(); return;
+    }
+  }
+}, 20000);
+$("remDone").addEventListener("click", () => { done[remItem] = true; delete snooze[remItem]; $("remind").classList.remove("on"); });
+$("remLater").addEventListener("click", () => { const id = remItem; snooze[id] = Date.now() + 600000; done[id] = true; setTimeout(() => { done[id] = false; }, 590000); $("remind").classList.remove("on"); });
+
+/* ---------- settings ---------- */
+function loadSettingsUI(){ $("sLang").value = S.lang; $("sRate").value = String(S.rate); $("sProv").value = S.prov; $("sKey").value = S.key; $("sModel").value = S.model || DEFAULT_MODEL[S.prov]; loadVoices(); }
+$("sProv").addEventListener("change", () => { $("sModel").value = DEFAULT_MODEL[$("sProv").value]; });
+$("saveSet").addEventListener("click", () => {
+  S = { lang: $("sLang").value, rate: +$("sRate").value, voice: $("sVoice").value, prov: $("sProv").value, key: $("sKey").value.trim(), model: $("sModel").value.trim() };
+  ls.set("ms-settings", S); toast("Settings saved."); renderMeds();
+});
+$("testVoice").addEventListener("click", () => { const old = { ...S }; S.lang = $("sLang").value; S.rate = +$("sRate").value; S.voice = $("sVoice").value; speak(t("start")).then(() => { S = old; }); });
+
+/* ---------- wiring ---------- */
+$("startBtn").addEventListener("click", async () => {
+  SND.pop(); buzz(50); loadVoices();
+  if (!S.key) { await speak(t("nokey")); openHelper(); return; }
+  show("cam"); $("camMsg").textContent = t("hold");
+  if (!(await openCamera())) return;
+  await speak(t("start")); scanLoop();
+});
+$("camTap").addEventListener("click", () => { if (!busy && screen === "cam" && $("video").videoWidth) capture(); });
+$("helperBtn").addEventListener("click", openHelper);
+$("resultTap").addEventListener("click", readResult);
+$("bAgain").addEventListener("click", readResult);
+$("bScan").addEventListener("click", goScan);
+$("bCall").addEventListener("click", callHelper);
+document.addEventListener("visibilitychange", () => { if (document.hidden) { try { speechSynthesis.cancel(); } catch(e){} stopListening(); } });
+$("startTitle").textContent = "MedSpeak";
+loadVoices();
+}
+</script>
+</body>
+</html>
