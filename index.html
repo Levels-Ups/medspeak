@@ -342,7 +342,7 @@ async function callAI(images, text){
     if (S.prov === "claude") {
       const content = images.map(b => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b } }));
       content.push({ type: "text", text });
-      r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": S.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify({ model, max_tokens: 700, temperature: 0, messages: [{ role: "user", content }] }) });
+      r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": S.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify({ model, max_tokens: 4000, messages: [{ role: "user", content }] }) });
       if (!r.ok) throw { code: "api", status: r.status, body: await r.text() };
       const j = await r.json(); return (j.content || []).map(c => c.text || "").join("");
     } else {
@@ -356,7 +356,7 @@ async function callAI(images, text){
 function aiError(e){
   if (e.code === "nokey") return t("nokey");
   if (e.code === "net") return t("net");
-  if (e.code === "api") { toast(`AI error ${e.status}: ${String(e.body).slice(0, 160)}`, 8000); return e.status === 401 || e.status === 403 || e.status === 400 ? t("nokey") : t("fail"); }
+  if (e.code === "api") { toast(`AI error ${e.status}: ${String(e.body).slice(0, 300)}`, 15000); return e.status === 401 || e.status === 403 || e.status === 400 ? t("nokey") : t("fail"); }
   return t("fail");
 }
 
